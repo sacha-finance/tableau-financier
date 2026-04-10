@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mon Tableau Financier</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+  :root {
+    --bg:#0a0a0a; --surface:#111; --surface2:#1a1a1a;
+    --border:rgba(255,255,255,0.08); --border-hover:rgba(255,255,255,0.18);
+    --text:#f0f0f0; --text-muted:#888; --text-dim:#555;
+    --green:#4ade80; --green-dim:rgba(74,222,128,0.1);
+    --red:#f87171; --red-dim:rgba(248,113,113,0.1);
+    --amber:#fbbf24; --amber-dim:rgba(251,191,36,0.12);
+    --accent:#6ee7b7;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  .container{max-width:940px;margin:0 auto;padding:24px 20px}
+
+  .header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--border)}
+  .header-left h1{font-size:22px;font-weight:600;letter-spacing:-.3px}
+  .live-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--green);margin-top:4px;font-family:'DM Mono',monospace}
+  .live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  .date-text{font-size:12px;color:var(--text-dim);font-family:'DM Mono',monospace;margin-top:2px}
+  .btn-briefing{background:var(--accent);color:#000;border:none;padding:10px 20px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;text-decoration:none;display:inline-block;transition:opacity .2s;white-space:nowrap}
+  .btn-briefing:hover{opacity:.85}
+
+  .tabs{display:flex;gap:2px;margin-bottom:20px;background:var(--surface);border-radius:10px;padding:4px;border:1px solid var(--border)}
+  .tab{flex:1;padding:8px;border:none;background:transparent;color:var(--text-muted);font-size:13px;font-weight:500;cursor:pointer;border-radius:7px;transition:all .15s;font-family:'DM Sans',sans-serif}
+  .tab.active{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+  .panel{display:none}.panel.active{display:block}
+
+  .alert{background:var(--amber-dim);border:1px solid rgba(251,191,36,0.25);border-radius:10px;padding:12px 16px;margin-bottom:20px}
+  .alert-title{font-size:12px;font-weight:600;color:var(--amber);margin-bottom:4px}
+  .alert-body{font-size:12px;color:#d4a84b;line-height:1.5}
+
+  .section-label{font-size:10px;font-weight:600;color:var(--text-dim);text-transform:uppercase;letter-spacing:.1em;margin:20px 0 10px;font-family:'DM Mono',monospace}
+
+  /* TOTAL BAR */
+  .total-bar{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px 18px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center}
+  .total-label{font-size:11px;color:var(--text-muted);font-family:'DM Mono',monospace;margin-bottom:4px}
+  .total-val{font-size:26px;font-weight:600;letter-spacing:-.5px}
+  .total-change{font-size:12px;font-family:'DM Mono',monospace;margin-top:3px}
+  .broker-tag{font-size:11px;color:var(--text-dim);font-family:'DM Mono',monospace;text-align:right}
+
+  /* DONUT CHART */
+  .portf-layout{display:grid;grid-template-columns:200px 1fr;gap:16px;align-items:start;margin-bottom:8px}
+  .donut-wrap{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;display:flex;flex-direction:column;align-items:center}
+  .donut-title{font-size:10px;color:var(--text-dim);font-family:'DM Mono',monospace;text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px}
+  .legend{width:100%;margin-top:12px}
+  .legend-item{display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:11px}
+  .legend-dot{width:8px;height:8px;border-radius:2px;margin-right:6px;flex-shrink:0}
+  .legend-name{color:var(--text-muted);display:flex;align-items:center;flex:1}
+  .legend-pct{color:var(--text);font-family:'DM Mono',monospace;font-weight:500}
+
+  /* POSITION CARDS */
+  .positions{display:flex;flex-direction:column;gap:8px}
+  .pos-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:13px 15px;cursor:pointer;transition:border-color .2s;position:relative;overflow:hidden}
+  .pos-card:hover{border-color:var(--border-hover)}
+  .pos-card-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+  .pos-left{}
+  .pos-ticker{font-size:10px;color:var(--text-dim);font-family:'DM Mono',monospace;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+  .pos-name{font-size:13px;font-weight:500;color:var(--text)}
+  .pos-parts{font-size:11px;color:var(--text-dim);font-family:'DM Mono',monospace;margin-top:1px}
+  .pos-right{text-align:right}
+  .pos-value{font-size:16px;font-weight:600;color:var(--text)}
+  .pos-perf{font-size:12px;font-family:'DM Mono',monospace;margin-top:2px}
+  .pos-bar-wrap{height:3px;background:rgba(255,255,255,0.06);border-radius:2px}
+  .pos-bar-fill{height:100%;border-radius:2px;transition:width .4s}
+  .pos-edit{position:absolute;top:10px;right:80px;font-size:10px;padding:2px 8px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--text-dim);cursor:pointer;font-family:'DM Mono',monospace;opacity:0;transition:opacity .15s}
+  .pos-card:hover .pos-edit{opacity:1}
+  .pos-edit:hover{color:var(--text);border-color:var(--border-hover)}
+
+  /* MODAL */
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:100;align-items:center;justify-content:center}
+  .modal-overlay.open{display:flex}
+  .modal{background:#1c1c1c;border:1px solid var(--border);border-radius:12px;padding:24px;width:380px;max-width:90vw}
+  .modal h3{font-size:15px;font-weight:600;margin-bottom:4px}
+  .modal-sub{font-size:11px;color:var(--text-dim);font-family:'DM Mono',monospace;margin-bottom:16px}
+  .modal label{font-size:11px;color:var(--text-dim);font-family:'DM Mono',monospace;display:block;margin-bottom:4px;margin-top:12px}
+  .modal input{width:100%;background:#111;border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font-size:13px;font-family:'DM Sans',sans-serif;outline:none}
+  .modal input:focus{border-color:var(--accent)}
+  .modal-btns{display:flex;gap:8px;margin-top:18px;justify-content:flex-end}
+  .modal-cancel{background:transparent;border:1px solid var(--border);color:var(--text-muted);padding:7px 14px;border-radius:7px;cursor:pointer;font-size:13px;font-family:'DM Sans',sans-serif}
+  .modal-save{background:var(--accent);border:none;color:#000;padding:7px 16px;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600;font-family:'DM Sans',sans-serif}
+
+  /* TV BLOCKS */
+  .tv-block{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:8px}
+  .tv-block:hover{border-color:var(--border-hover)}
+  .tv-label{font-size:11px;color:var(--text-muted);padding:8px 12px;background:var(--surface2);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-family:'DM Mono',monospace}
+  .live-tag{font-size:10px;color:var(--green);background:var(--green-dim);padding:2px 8px;border-radius:20px;border:1px solid rgba(74,222,128,0.2)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+  .news-item{display:flex;gap:12px;padding:11px 0;border-bottom:1px solid var(--border);cursor:pointer;align-items:flex-start;text-decoration:none;transition:opacity .15s}
+  .news-item:last-child{border-bottom:none}
+  .news-item:hover{opacity:.7}
+  .news-dot{width:7px;height:7px;border-radius:50%;margin-top:5px;flex-shrink:0}
+  .news-title{font-size:13px;color:var(--text);line-height:1.4}
+  .news-meta{font-size:11px;color:var(--text-dim);margin-top:2px;font-family:'DM Mono',monospace}
+
+  .macro-table{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+  .macro-row{display:flex;justify-content:space-between;align-items:center;padding:11px 16px;border-bottom:1px solid var(--border)}
+  .macro-row:last-child{border-bottom:none}
+  .macro-name{font-size:13px;color:var(--text)}
+  .macro-sub{font-size:11px;color:var(--text-dim);margin-top:1px;font-family:'DM Mono',monospace}
+  .macro-val{font-size:13px;font-weight:500;font-family:'DM Mono',monospace;text-align:right}
+  .warn{color:var(--amber)!important}.up{color:var(--green)!important}.info{color:#60a5fa!important}.dn{color:var(--red)!important}
+
+  .action-bar{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+  .btn-action{font-size:12px;padding:7px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text-muted);cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .15s;text-decoration:none;display:inline-block}
+  .btn-action:hover{border-color:var(--border-hover);color:var(--text);background:var(--surface2)}
+  .chart-full{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:12px}
+  .footer{margin-top:32px;padding-top:16px;border-top:1px solid var(--border);font-size:11px;color:var(--text-dim);font-family:'DM Mono',monospace;display:flex;justify-content:space-between}
+
+  @media(max-width:640px){.portf-layout{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.header{flex-direction:column;gap:12px}}
+
+  .pos-change-live{font-size:12px;font-family:'DM Mono',monospace;margin-top:3px;min-height:16px}
+  .pl-day-block{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;text-align:right;min-width:140px}
+  .pl-day-label{font-size:10px;color:var(--text-dim);font-family:'DM Mono',monospace;margin-bottom:3px}
+  .pl-day-val{font-size:20px;font-weight:600;font-family:'DM Mono',monospace}
+  .pl-day-pct{font-size:11px;font-family:'DM Mono',monospace;margin-top:1px}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="header-left">
+      <h1>Mon tableau financier</h1>
+      <div class="live-badge"><span class="live-dot"></span> Cours en direct · TradingView</div>
+      <div class="date-text" id="today-date"></div>
+    </div>
+    <a class="btn-briefing" href="https://claude.ai" target="_blank">Ouvrir Claude ↗</a>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('dashboard',this)">Tableau de bord</button>
+    <button class="tab" onclick="showTab('portefeuille',this)">Mon portefeuille</button>
+    <button class="tab" onclick="showTab('marches',this)">Marchés</button>
+    <button class="tab" onclick="showTab('macro',this)">Macro</button>
+  </div>
+
+  <!-- ====== DASHBOARD ====== -->
+  <div id="dashboard" class="panel active">
+    <div class="alert">
+      <div class="alert-title">⚠ Alerte du jour</div>
+      <div class="alert-body">Trump "Liberation Day" — droits de douane massifs annoncés le 2 avril 2026. S&P 500 et Nasdaq sous forte pression. VIX en hausse. NFP emploi US vendredi 3 avril.</div>
+    </div>
+
+    <!-- TOTAL -->
+    <div class="total-bar">
+      <div>
+        <div class="total-label">Portefeuille Trade Republic</div>
+        <div class="total-val" id="dash-total">6 596,49 €</div>
+        <div class="total-change dn" id="dash-change">▼ -17,56 € (-0,27%) aujourd'hui</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+        <div class="broker-tag">4 positions · Trade Republic</div>
+        <div class="pl-day-block">
+          <div class="pl-day-label">P&L journalier</div>
+          <div class="pl-day-val" id="pl-day-val-dash">—</div>
+          <div class="pl-day-pct" id="pl-day-pct-dash" style="color:var(--text-dim)">chargement...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DONUT + POSITIONS -->
+    <div class="portf-layout">
+      <div class="donut-wrap">
+        <div class="donut-title">Répartition</div>
+        <canvas id="donut" width="140" height="140"></canvas>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="positions" id="dash-positions"></div>
+    </div>
+
+    <div class="section-label">Indices clés · temps réel</div>
+    <div class="grid2">
+      <div class="tv-block">
+        <div class="tv-label">VIX — Indice de peur <span class="live-tag">live</span></div>
+        <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+          <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+          {"symbol":"CBOE:VIX","width":"100%","colorTheme":"dark","isTransparent":true,"locale":"fr"}</script>
+        </div>
+      </div>
+      <div class="tv-block">
+        <div class="tv-label">S&P 500 <span class="live-tag">live</span></div>
+        <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+          <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+          {"symbol":"FOREXCOM:SPXUSD","width":"100%","colorTheme":"dark","isTransparent":true,"locale":"fr"}</script>
+        </div>
+      </div>
+      <div class="tv-block">
+        <div class="tv-label">Or · XAU/USD <span class="live-tag">live</span></div>
+        <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+          <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+          {"symbol":"TVC:GOLD","width":"100%","colorTheme":"dark","isTransparent":true,"locale":"fr"}</script>
+        </div>
+      </div>
+      <div class="tv-block">
+        <div class="tv-label">Bitcoin · BTC/USD <span class="live-tag">live</span></div>
+        <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+          <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+          {"symbol":"BITSTAMP:BTCUSD","width":"100%","colorTheme":"dark","isTransparent":true,"locale":"fr"}</script>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label">Actualités</div>
+    <div>
+      <a class="news-item" href="https://claude.ai" target="_blank">
+        <div class="news-dot" style="background:#f87171"></div>
+        <div><div class="news-title">Trump "Liberation Day" : droits de douane massifs, marchés en chute</div><div class="news-meta">Macro · Impact direct · 2 avril 2026</div></div>
+      </a>
+      <a class="news-item" href="https://claude.ai" target="_blank">
+        <div class="news-dot" style="background:#4ade80"></div>
+        <div><div class="news-title">TSMC : bénéfices Q4 +35%, investissement IA 56 Mds$ confirmé</div><div class="news-meta">TSM · Positif · Janvier 2026</div></div>
+      </a>
+      <a class="news-item" href="https://claude.ai" target="_blank">
+        <div class="news-dot" style="background:#fbbf24"></div>
+        <div><div class="news-title">BigBear.ai : conversion 125 M$ de dettes, dilution en cours</div><div class="news-meta">BBAI · À surveiller · Récent</div></div>
+      </a>
+    </div>
+  </div>
+
+  <!-- ====== MON PORTEFEUILLE ====== -->
+  <div id="portefeuille" class="panel">
+    <div class="total-bar">
+      <div>
+        <div class="total-label">Portefeuille Trade Republic</div>
+        <div class="total-val" id="portf-total">6 596,49 €</div>
+        <div class="total-change dn" id="portf-change">▼ -17,56 € (-0,27%) aujourd'hui</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+        <div class="broker-tag">Mise à jour auto · 60s</div>
+        <div class="pl-day-block">
+          <div class="pl-day-label">P&L journalier</div>
+          <div class="pl-day-val" id="pl-day-val-portf">—</div>
+          <div class="pl-day-pct" id="pl-day-pct-portf" style="color:var(--text-dim)">chargement...</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label">Mes positions</div>
+    <div class="positions" id="portf-positions"></div>
+
+    <div class="section-label">Cours live · TSMC</div>
+    <div class="tv-block">
+      <div class="tv-label">TSMC · NYSE:TSM <span class="live-tag">live</span></div>
+      <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+        {"symbol":"NYSE:TSM","width":"100%","colorTheme":"dark","isTransparent":true,"locale":"fr"}</script>
+      </div>
+    </div>
+    <div class="chart-full">
+      <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-mini-symbol-overview.js" async>
+        {"symbol":"NYSE:TSM","width":"100%","height":240,"locale":"fr","dateRange":"6M","colorTheme":"dark","isTransparent":true}</script>
+      </div>
+    </div>
+
+    <div class="section-label">Cours live · BigBear.ai</div>
+    <div class="tv-block">
+      <div class="tv-label">BigBear.ai · NYSE:BBAI <span class="live-tag">live</span></div>
+      <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+        {"symbol":"NYSE:BBAI","width":"100%","colorTheme":"dark","isTransparent":true,"locale":"fr"}</script>
+      </div>
+    </div>
+    <div class="chart-full">
+      <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-mini-symbol-overview.js" async>
+        {"symbol":"NYSE:BBAI","width":"100%","height":240,"locale":"fr","dateRange":"6M","colorTheme":"dark","isTransparent":true}</script>
+      </div>
+    </div>
+
+    <div class="section-label">Cours live · ETFs</div>
+    <div class="grid2">
+      <div class="tv-block">
+        <div class="tv-label">S&P 500 ETF · IVV <span class="live-tag">live</span></div>
+        <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+          <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+          {"symbol":"AMEX:IVV","width":"100%","colorTheme":"dark","isTransparent":true,"locale":"fr"}</script>
+        </div>
+      </div>
+      <div class="tv-block">
+        <div class="tv-label">Défense ETF · ITA <span class="live-tag">live</span></div>
+        <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+          <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+          {"symbol":"AMEX:ITA","width":"100%","colorTheme":"dark","isTransparent":true,"locale":"fr"}</script>
+        </div>
+      </div>
+    </div>
+
+    <div class="action-bar">
+      <a class="btn-action" href="https://claude.ai" target="_blank">Analyser tout mon portef. ↗</a>
+      <a class="btn-action" href="https://claude.ai" target="_blank">Analyser TSMC ↗</a>
+      <a class="btn-action" href="https://claude.ai" target="_blank">Analyser BBAI ↗</a>
+    </div>
+  </div>
+
+  <!-- ====== MARCHÉS ====== -->
+  <div id="marches" class="panel">
+    <div class="section-label">Matières premières · temps réel</div>
+    <div class="grid2">
+      <div class="tv-block"><div class="tv-label">Or · XAU/USD <span class="live-tag">live</span></div>
+        <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+          <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+          {"symbol":"TVC:GOLD","width":"100%","colorTheme":"dark","isTransparent":true,"locale":"fr"}</script>
+        </div>
+      </div>
+      <div class="tv-block"><div class="tv-label">Argent · XAG/USD <span class="live-tag">live</span></div>
+        <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+          <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+          {"symbol":"TVC:SILVER","width":"100%","colorTheme":"dark","isTransparent":true,"locale":"fr"}</script>
+        </div>
+      </div>
+      <div class="tv-block"><div class="tv-label">Pétrole WTI <span class="live-tag">live</span></div>
+        <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+          <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+          {"symbol":"TVC:USOIL","width":"100%","colorTheme":"dark","isTransparent":true,"locale":"fr"}</script>
+        </div>
+      </div>
+      <div class="tv-block"><div class="tv-label">Bitcoin · BTC/USD <span class="live-tag">live</span></div>
+        <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+          <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+          {"symbol":"BITSTAMP:BTCUSD","width":"100%","colorTheme":"dark","isTransparent":true,"locale":"fr"}</script>
+        </div>
+      </div>
+    </div>
+    <div class="section-label">Indices mondiaux · temps réel</div>
+    <div class="grid2">
+      <div class="tv-block"><div class="tv-label">S&P 500 <span class="live-tag">live</span></div>
+        <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+          <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+          {"symbol":"FOREXCOM:SPXUSD","width":"100%","colorTheme":"dark","isTransparent":true,"locale":"fr"}</script>
+        </div>
+      </div>
+      <div class="tv-block"><div class="tv-label">Nasdaq 100 <span class="live-tag">live</span></div>
+        <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+          <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+          {"symbol":"FOREXCOM:NSXUSD","width":"100%","colorTheme":"dark","isTransparent":true,"locale":"fr"}</script>
+        </div>
+      </div>
+      <div class="tv-block"><div class="tv-label">CAC 40 <span class="live-tag">live</span></div>
+        <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+          <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+          {"symbol":"EURONEXT:PX1","width":"100%","colorTheme":"dark","isTransparent":true,"locale":"fr"}</script>
+        </div>
+      </div>
+      <div class="tv-block"><div class="tv-label">DAX <span class="live-tag">live</span></div>
+        <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+          <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+          {"symbol":"XETR:DAX","width":"100%","colorTheme":"dark","isTransparent":true,"locale":"fr"}</script>
+        </div>
+      </div>
+    </div>
+    <div class="section-label">Graphique Or — 6 mois</div>
+    <div class="chart-full">
+      <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-mini-symbol-overview.js" async>
+        {"symbol":"TVC:GOLD","width":"100%","height":240,"locale":"fr","dateRange":"6M","colorTheme":"dark","isTransparent":true}</script>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== MACRO ====== -->
+  <div id="macro" class="panel">
+    <div class="section-label">Dollar & taux · temps réel</div>
+    <div class="grid2">
+      <div class="tv-block"><div class="tv-label">Dollar Index · DXY <span class="live-tag">live</span></div>
+        <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+          <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+          {"symbol":"TVC:DXY","width":"100%","colorTheme":"dark","isTransparent":true,"locale":"fr"}</script>
+        </div>
+      </div>
+      <div class="tv-block"><div class="tv-label">Taux US 10 ans <span class="live-tag">live</span></div>
+        <div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>
+          <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>
+          {"symbol":"TVC:US10Y","width":"100%","colorTheme":"dark","isTransparent":true,"locale":"fr"}</script>
+        </div>
+      </div>
+    </div>
+    <div class="section-label">Indicateurs clés</div>
+    <div class="macro-table">
+      <div class="macro-row"><div><div class="macro-name">Taux Fed</div><div class="macro-sub">Prochaine décision : mai 2026</div></div><div class="macro-val">4,25–4,50%</div></div>
+      <div class="macro-row"><div><div class="macro-name">Inflation US (CPI)</div><div class="macro-sub">Pétrole >100$ = risque hausse</div></div><div class="macro-val warn">⚠ à surveiller</div></div>
+      <div class="macro-row"><div><div class="macro-name">NFP Emploi US</div><div class="macro-sub">Publication vendredi 3 avril</div></div><div class="macro-val info">⏳ demain</div></div>
+      <div class="macro-row"><div><div class="macro-name">Or (XAU/USD)</div><div class="macro-sub">ATH 5 595$ le 29 jan. — rebond en cours</div></div><div class="macro-val up">~4 720 $</div></div>
+      <div class="macro-row"><div><div class="macro-name">Argent (XAG/USD)</div><div class="macro-sub">Rebond après -44% en mars</div></div><div class="macro-val up">~75 $</div></div>
+      <div class="macro-row"><div><div class="macro-name">Pétrole WTI</div><div class="macro-sub">Conflit Moyen-Orient, offre tendue</div></div><div class="macro-val warn">~103 $</div></div>
+    </div>
+    <div class="action-bar">
+      <a class="btn-action" href="https://claude.ai" target="_blank">Impact tarifs Trump ↗</a>
+      <a class="btn-action" href="https://claude.ai" target="_blank">Politique Fed ↗</a>
+      <a class="btn-action" href="https://claude.ai" target="_blank">Analyse Or ↗</a>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Données · TradingView · temps réel</span>
+    <span id="footer-date"></span>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3 id="modal-title">Modifier la position</h3>
+    <div class="modal-sub" id="modal-sub"></div>
+    <label>Valeur actuelle (€)</label>
+    <input type="number" id="modal-value" step="0.01" placeholder="ex: 4211.52">
+    <label>Variation du jour (€) — positif ou négatif</label>
+    <input type="number" id="modal-change" step="0.01" placeholder="ex: -12.50">
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeModal()">Annuler</button>
+      <button class="modal-save" onclick="savePos()">Sauvegarder</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---- DONNÉES PAR DÉFAUT (Trade Republic, 10 avril 2026) ----
+var DEFAULTS = [
+  {id:'sp500',  ticker:'SP500',   name:'Core S&P 500 USD (Acc)', parts:'x6,734498 parts', value:4211.52, change:0,     color:'#6ee7b7'},
+  {id:'def',    ticker:'DÉFENSE', name:'Defense USD (Acc)',       parts:'x34,684034 parts',value:2066.82, change:0,     color:'#60a5fa'},
+  {id:'tsmc',   ticker:'TSM',     name:'TSMC (ADR)',              parts:'x1',               value:312.50,  change:0,     color:'#a78bfa'},
+  {id:'bbai',   ticker:'BBAI',    name:'BigBear.ai',              parts:'x2',               value:5.64,    change:0,     color:'#f87171'}
+];
+
+var editIdx = -1;
+
+function load() {
+  try { var s = localStorage.getItem('portf-v4'); return s ? JSON.parse(s) : JSON.parse(JSON.stringify(DEFAULTS)); }
+  catch(e) { return JSON.parse(JSON.stringify(DEFAULTS)); }
+}
+function save(d) { try { localStorage.setItem('portf-v4', JSON.stringify(d)); } catch(e){} }
+
+function fmt(v) { return v.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €'; }
+
+function renderPositions(containerId, data, compact) {
+  var total = data.reduce(function(s,p){return s+p.value;},0);
+  var el = document.getElementById(containerId);
+  if(!el) return;
+  el.innerHTML = data.map(function(p,i) {
+    var pct = total > 0 ? (p.value/total*100) : 0;
+    var isUp = p.change >= 0;
+    var chgStr = p.change === 0 ? '— variation non renseignée'
+      : (isUp ? '▲ +' : '▼ ') + Math.abs(p.change).toFixed(2).replace('.',',') + ' € aujourd\'hui';
+    var chgClass = p.change === 0 ? '' : (isUp ? 'up' : 'dn');
+    return '<div class="pos-card" onclick="window.open(\'https://claude.ai\',\'_blank\')">'
+      + '<button class="pos-edit" onclick="event.stopPropagation();openModal('+i+')">modifier</button>'
+      + '<div class="pos-card-top">'
+      +   '<div class="pos-left">'
+      +     '<div class="pos-ticker">'+p.ticker+'</div>'
+      +     '<div class="pos-name">'+p.name+'</div>'
+      +     '<div class="pos-parts">'+p.parts+'</div>'
+      +   '</div>'
+      +   '<div class="pos-right">'
+      +     '<div class="pos-value">'+fmt(p.value)+'</div>'
+      +     '<div class="pos-change-live" id="live-'+p.id+'-'+containerId+'">⏳ chargement...</div>'
+      +     '<div class="pos-perf" style="color:var(--text-dim);font-size:10px;margin-top:2px">'+pct.toFixed(1)+'% du portef.</div>'
+      +   '</div>'
+      + '</div>'
+      + '<div class="pos-bar-wrap"><div class="pos-bar-fill" style="width:'+pct.toFixed(1)+'%;background:'+p.color+'"></div></div>'
+      + '</div>';
+  }).join('');
+}
+
+function renderDonut(data) {
+  var canvas = document.getElementById('donut');
+  if(!canvas) return;
+  var ctx = canvas.getContext('2d');
+  var total = data.reduce(function(s,p){return s+p.value;},0);
+  var cx = 70, cy = 70, r = 58, inner = 36;
+  var start = -Math.PI/2;
+  ctx.clearRect(0,0,140,140);
+  data.forEach(function(p) {
+    var slice = (p.value/total) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx,cy);
+    ctx.arc(cx,cy,r,start,start+slice);
+    ctx.closePath();
+    ctx.fillStyle = p.color;
+    ctx.fill();
+    start += slice;
+  });
+  ctx.beginPath();
+  ctx.arc(cx,cy,inner,0,Math.PI*2);
+  ctx.fillStyle = '#111';
+  ctx.fill();
+  ctx.fillStyle = '#f0f0f0';
+  ctx.font = '600 13px DM Sans, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(Math.round(total).toLocaleString('fr-FR')+'€', cx, cy);
+
+  var leg = document.getElementById('legend');
+  if(leg) {
+    leg.innerHTML = data.map(function(p) {
+      var pct = (p.value/total*100).toFixed(1);
+      return '<div class="legend-item">'
+        +'<div class="legend-name"><span class="legend-dot" style="background:'+p.color+'"></span>'+p.ticker+'</div>'
+        +'<div class="legend-pct">'+pct+'%</div>'
+        +'</div>';
+    }).join('');
+  }
+}
+
+function renderTotal(valId, chgId, data) {
+  var total = data.reduce(function(s,p){return s+p.value;},0);
+  var totalChg = data.reduce(function(s,p){return s+p.change;},0);
+  var el = document.getElementById(valId); var el2 = document.getElementById(chgId);
+  if(el) el.textContent = fmt(total);
+  if(el2) {
+    if(totalChg === 0) { el2.textContent = '— mettre à jour les variations'; el2.className='total-change'; }
+    else {
+      var isUp = totalChg >= 0;
+      el2.textContent = (isUp?'▲ +':'▼ ')+Math.abs(totalChg).toFixed(2).replace('.',',')+' € aujourd\'hui';
+      el2.className = 'total-change '+(isUp?'up':'dn');
+    }
+  }
+}
+
+function render() {
+  var d = load();
+  renderPositions('dash-positions', d, true);
+  renderPositions('portf-positions', d, false);
+  renderDonut(d);
+  renderTotal('dash-total','dash-change',d);
+  renderTotal('portf-total','portf-change',d);
+}
+
+function openModal(i) {
+  var d = load(); editIdx = i;
+  document.getElementById('modal-title').textContent = 'Modifier · '+d[i].name;
+  document.getElementById('modal-sub').textContent = d[i].parts;
+  document.getElementById('modal-value').value = d[i].value;
+  document.getElementById('modal-change').value = d[i].change || '';
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal() { document.getElementById('modal').classList.remove('open'); editIdx=-1; }
+function savePos() {
+  if(editIdx<0) return;
+  var d = load();
+  var v = parseFloat(document.getElementById('modal-value').value);
+  var c = parseFloat(document.getElementById('modal-change').value);
+  if(isNaN(v)) return;
+  d[editIdx].value = v;
+  d[editIdx].change = isNaN(c) ? 0 : c;
+  save(d); closeModal(); render();
+}
+document.getElementById('modal').addEventListener('click',function(e){if(e.target===this)closeModal();});
+
+function showTab(id,el) {
+  document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('active')});
+  document.querySelectorAll('.tab').forEach(function(t){t.classList.remove('active')});
+  document.getElementById(id).classList.add('active'); el.classList.add('active');
+}
+
+var d = new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+document.getElementById('today-date').textContent = d;
+document.getElementById('footer-date').textContent = 'Ouvert le '+d;
+render();
+
+// ---- VARIATIONS 24H LIVE ----
+// TICKERS définis dans fetchVariations
+
+// proxies gérés dans fetchVariations
+
+function applyQuotes(quotes) {
+  var totalPL = 0;
+  var totalVal = 0;
+  var d = load();
+
+  TICKERS.forEach(function(ticker, qi) {
+    var q = quotes[qi];
+    if(!q) return;
+    var pct = q.regularMarketChangePercent || 0;
+    var priceChange = q.regularMarketChange || 0;
+    var plEur = priceChange * ticker.parts;
+    totalPL += plEur;
+    d.forEach(function(p){ if(p.id === ticker.id) totalVal += p.value; });
+
+    var isUp = pct >= 0;
+    var color = isUp ? 'var(--green)' : 'var(--red)';
+    var arrow = isUp ? '▲' : '▼';
+    var sign  = isUp ? '+' : '';
+    var txt = arrow + ' ' + sign + pct.toFixed(2) + '% · ' + sign + plEur.toFixed(2).replace('.',',') + ' € auj.';
+
+    ['dash-positions','portf-positions'].forEach(function(panel) {
+      var el = document.getElementById('live-' + ticker.id + '-' + panel);
+      if(el){ el.textContent = txt; el.style.color = color; }
+    });
+  });
+
+  var isUp = totalPL >= 0;
+  var color = isUp ? 'var(--green)' : 'var(--red)';
+  var sign  = isUp ? '+' : '';
+  var pctTotal = totalVal > 0 ? (totalPL / totalVal * 100) : 0;
+  var valTxt = sign + totalPL.toFixed(2).replace('.',',') + ' €';
+  var pctTxt = sign + pctTotal.toFixed(2) + '% aujourd\'hui';
+  ['dash','portf'].forEach(function(panel) {
+    var elV = document.getElementById('pl-day-val-' + panel);
+    var elP = document.getElementById('pl-day-pct-' + panel);
+    if(elV){ elV.textContent = valTxt; elV.style.color = color; }
+    if(elP){ elP.textContent = pctTxt; elP.style.color = color; }
+  });
+}
+
+function showOffline() {
+  TICKERS.forEach(function(ticker) {
+    ['dash-positions','portf-positions'].forEach(function(panel) {
+      var el = document.getElementById('live-' + ticker.id + '-' + panel);
+      if(el){ el.textContent = '— marché fermé ou hors ligne'; el.style.color = 'var(--text-dim)'; }
+    });
+  });
+  ['dash','portf'].forEach(function(panel) {
+    var elP = document.getElementById('pl-day-pct-' + panel);
+    if(elP){ elP.textContent = 'hors ligne'; elP.style.color = 'var(--text-dim)'; }
+  });
+}
+
+// ---- LECTURE DES WIDGETS TRADINGVIEW DÉJÀ DANS LA PAGE ----
+// Les widgets single-quote TV sont déjà dans l'onglet Marchés (IVV, ITA, TSM, BBAI)
+// On lit leur iframe via l'API publique TV que les widgets utilisent en interne
+
+var TICKERS = [
+  {id:'sp500', tv:'AMEX:IVV',  parts:6.734498,  valeur:4211.52},
+  {id:'def',   tv:'AMEX:ITA',  parts:34.684034, valeur:2066.82},
+  {id:'tsmc',  tv:'NYSE:TSM',  parts:1,         valeur:312.50},
+  {id:'bbai',  tv:'NYSE:BBAI', parts:2,         valeur:5.64}
+];
+
+function fetchTVQuote(symbol) {
+  var ticker = symbol.split(':')[1];
+  // On essaie plusieurs endpoints Yahoo Finance sans proxy
+  var urls = [
+    'https://query1.finance.yahoo.com/v8/finance/chart/' + ticker + '?interval=1d&range=2d&cors=true',
+    'https://query2.finance.yahoo.com/v8/finance/chart/' + ticker + '?interval=1d&range=2d&cors=true'
+  ];
+
+  function tryUrl(idx) {
+    if (idx >= urls.length) return Promise.reject(new Error('all failed'));
+    return fetch(urls[idx], {
+      method: 'GET',
+      headers: {'Accept': 'application/json'},
+      signal: AbortSignal.timeout(6000)
+    })
+    .then(function(r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    })
+    .then(function(data) {
+      var result = data.chart && data.chart.result && data.chart.result[0];
+      if (!result) throw new Error('no result');
+      var meta = result.meta;
+      var prev = meta.chartPreviousClose || meta.previousClose || meta.regularMarketPreviousClose;
+      var curr = meta.regularMarketPrice;
+      if (!prev || !curr) throw new Error('no price');
+      var chg = curr - prev;
+      var pct = (chg / prev) * 100;
+      return {pct: pct, chg: chg, price: curr};
+    })
+    .catch(function() { return tryUrl(idx + 1); });
+  }
+
+  return tryUrl(0);
+}
+
+function applyResult(ticker, pct, chgPrice) {
+  var plEur = chgPrice * ticker.parts;
+  var isUp = pct >= 0;
+  var color = isUp ? 'var(--green)' : 'var(--red)';
+  var arrow = isUp ? '▲' : '▼';
+  var sign  = isUp ? '+' : '';
+  var txt = arrow + ' ' + sign + pct.toFixed(2) + '% · ' + sign + plEur.toFixed(2).replace('.',',') + ' € auj.';
+  ['dash-positions','portf-positions'].forEach(function(panel) {
+    var el = document.getElementById('live-' + ticker.id + '-' + panel);
+    if(el){ el.textContent = txt; el.style.color = color; }
+  });
+  return plEur;
+}
+
+function updatePLTotal(totalPL, totalVal) {
+  var isUp = totalPL >= 0;
+  var color = isUp ? 'var(--green)' : 'var(--red)';
+  var sign  = isUp ? '+' : '';
+  var pctTotal = totalVal > 0 ? (totalPL / totalVal * 100) : 0;
+  var valTxt = sign + totalPL.toFixed(2).replace('.',',') + ' €';
+  var pctTxt = sign + pctTotal.toFixed(2) + '% aujourd\'hui';
+  ['dash','portf'].forEach(function(panel) {
+    var elV = document.getElementById('pl-day-val-' + panel);
+    var elP = document.getElementById('pl-day-pct-' + panel);
+    if(elV){ elV.textContent = valTxt; elV.style.color = color; }
+    if(elP){ elP.textContent = pctTxt; elP.style.color = color; }
+  });
+}
+
+var fetchErrors = 0;
+
+function fetchVariations() {
+  var totalPL = 0;
+  var totalVal = TICKERS.reduce(function(s,t){ return s + t.valeur; }, 0);
+  var done = 0;
+  fetchErrors = 0;
+
+  TICKERS.forEach(function(ticker) {
+    fetchTVQuote(ticker.tv)
+      .then(function(q){
+        var pl = applyResult(ticker, q.pct, q.chg);
+        totalPL += pl;
+        done++;
+        if(done === TICKERS.length) {
+          if(fetchErrors === TICKERS.length) {
+            showManualFallback();
+          } else {
+            updatePLTotal(totalPL, totalVal);
+          }
+        }
+      })
+      .catch(function(e){
+        fetchErrors++;
+        done++;
+        ['dash-positions','portf-positions'].forEach(function(panel) {
+          var el = document.getElementById('live-' + ticker.id + '-' + panel);
+          if(el){ el.textContent = '— entrer manuellement ci-dessous'; el.style.color = 'var(--text-dim)'; }
+        });
+        if(done === TICKERS.length) {
+          if(fetchErrors === TICKERS.length) {
+            showManualFallback();
+          } else if(totalPL !== 0) {
+            updatePLTotal(totalPL, totalVal);
+          }
+        }
+      });
+  });
+}
+
+function showManualFallback() {
+  // Yahoo bloqué (CORS depuis file://) — afficher saisie manuelle
+  ['dash','portf'].forEach(function(p) {
+    var elV = document.getElementById('pl-day-val-' + p);
+    var elP = document.getElementById('pl-day-pct-' + p);
+    if(elV) { elV.textContent = '—'; elV.style.color = 'var(--text-dim)'; }
+    if(elP) {
+      elP.innerHTML = '<span style="font-size:10px;color:var(--text-dim)">CORS bloqué · </span>'
+        + '<button onclick="openManualPL()" style="font-size:10px;padding:1px 7px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--accent);cursor:pointer;font-family:DM Mono,monospace">Saisir P&L</button>';
+    }
+  });
+}
+
+function openManualPL() {
+  var v = prompt('P&L journalier total (€) — positif ou négatif :\nex: -17.56 ou +42.30');
+  if (v === null) return;
+  var num = parseFloat(v.replace(',','.'));
+  if (isNaN(num)) { alert('Valeur invalide'); return; }
+  var totalVal = TICKERS.reduce(function(s,t){ return s + t.valeur; }, 0);
+  updatePLTotal(num, totalVal);
+  // Sauvegarder pour la session
+  try { sessionStorage.setItem('manual-pl', num); } catch(e){}
+}
+
+// Au chargement, récupérer le P&L manuel si déjà saisi ce jour
+(function() {
+  try {
+    var saved = sessionStorage.getItem('manual-pl');
+    if (saved !== null) {
+      var totalVal = TICKERS.reduce(function(s,t){ return s + t.valeur; }, 0);
+      updatePLTotal(parseFloat(saved), totalVal);
+    }
+  } catch(e){}
+})();
+
+fetchVariations();
+setInterval(fetchVariations, 60000);
+
+</script>
+</body>
+</html>
